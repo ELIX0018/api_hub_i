@@ -206,6 +206,16 @@ body {
   height: 64px;
   line-height: 64px;
   font-size: 15px;
+  color: #fff !important;
+}
+
+.header-menu .el-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.header-menu .el-menu-item.is-active {
+  color: #409EFF !important;
+  border-bottom: 2px solid #409EFF;
 }
 
 .main-content {

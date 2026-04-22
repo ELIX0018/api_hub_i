@@ -6,62 +6,40 @@
           <template #header>
             <div class="panel-header">
               <el-icon size="18"><Link /></el-icon>
-              <span>中转API链接</span>
-              <el-badge :value="configs.length" class="item" />
+              <span>API配置列表</span>
+              <el-badge :value="allConfigs.length" class="item" />
             </div>
           </template>
           <div class="config-list">
-            <el-empty v-if="configs.length === 0" description="暂无配置" :image-size="60" />
+            <el-empty v-if="allConfigs.length === 0" description="暂无配置" :image-size="60" />
             <div
               v-else
-              v-for="config in configs"
+              v-for="config in allConfigs"
               :key="config.id"
               class="config-item"
               :class="{ active: selectedConfig?.id === config.id }"
               @click="selectConfig(config)"
             >
               <div class="config-header">
-                <el-tag :type="getProviderTagType(config.provider)" size="small">
-                  {{ getProviderName(config.provider) }}
-                </el-tag>
-                <span class="config-time">{{ formatTime(config.created_at) }}</span>
+                <div class="config-header-left">
+                  <el-tag :type="getProviderTagType(config.provider)" size="small">
+                    {{ getProviderName(config.provider) }}
+                  </el-tag>
+                  <el-tag v-if="config.source === 'local'" type="info" size="small" effect="plain">
+                    本地
+                  </el-tag>
+                  <el-tag v-else type="primary" size="small" effect="plain">
+                    数据库
+                  </el-tag>
+                </div>
+                <span class="config-time">{{ formatTime(config.created_at || config.createdAt) }}</span>
               </div>
-              <div class="config-url" :title="config.base_url">
+              <div class="config-url" :title="config.base_url || config.originalBaseUrl">
                 <el-icon><Link /></el-icon>
-                <span>{{ truncateUrl(config.base_url) }}</span>
+                <span>{{ truncateUrl(config.base_url || config.originalBaseUrl) }}</span>
               </div>
               <div class="config-id" :title="config.id">
                 ID: {{ config.id }}
-              </div>
-            </div>
-          </div>
-        </el-card>
-
-        <el-card class="source-card" shadow="hover">
-          <template #header>
-            <div class="panel-header">
-              <el-icon size="18"><Document /></el-icon>
-              <span>API源链接</span>
-              <el-badge :value="savedSources.length" class="item" />
-            </div>
-          </template>
-          <div class="source-list">
-            <el-empty v-if="savedSources.length === 0" description="暂无保存的源链接" :image-size="60" />
-            <div
-              v-else
-              v-for="source in savedSources"
-              :key="source.id"
-              class="source-item"
-              :class="{ active: selectedSource?.id === source.id }"
-              @click="selectSource(source)"
-            >
-              <div class="source-header">
-                <el-tag type="info" size="small">已保存</el-tag>
-                <span class="source-time">{{ formatTime(source.createdAt) }}</span>
-              </div>
-              <div class="source-url" :title="source.originalBaseUrl">
-                <el-icon><Location /></el-icon>
-                <span>{{ truncateUrl(source.originalBaseUrl) }}</span>
               </div>
             </div>
           </div>
@@ -76,19 +54,15 @@
                 <el-icon size="18" color="#409EFF"><InfoFilled /></el-icon>
                 <span>{{ getProviderName(selectedConfig.provider) }} 配置详情</span>
               </template>
-              <template v-else-if="selectedSource">
-                <el-icon size="18" color="#67C23A"><Document /></el-icon>
-                <span>源链接详情</span>
-              </template>
               <template v-else>
                 <el-icon size="18"><Select /></el-icon>
-                <span>请选择一个链接查看详情</span>
+                <span>请选择一个配置查看详情</span>
               </template>
             </div>
           </template>
 
-          <div v-if="!selectedConfig && !selectedSource" class="empty-detail">
-            <el-empty description="请从左侧选择一个链接查看详情" :image-size="120" />
+          <div v-if="!selectedConfig" class="empty-detail">
+            <el-empty description="请从左侧选择一个配置查看详情" :image-size="120" />
           </div>
 
           <div v-else class="detail-content">
@@ -96,73 +70,52 @@
               <el-tab-pane label="基本信息" name="basic">
                 <div class="basic-info">
                   <el-descriptions :column="1" border size="small">
-                    <template v-if="selectedConfig">
-                      <el-descriptions-item label="配置ID">
-                        <el-tag type="primary">{{ selectedConfig.id }}</el-tag>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="模型供应商">
-                        <el-tag :type="getProviderTagType(selectedConfig.provider)">
-                          {{ getProviderName(selectedConfig.provider) }}
-                        </el-tag>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="API地址">
-                        <div class="url-display">
-                          <el-input :model-value="selectedConfig.base_url" readonly size="small" />
-                          <el-button type="primary" link @click="copyToClipboard(selectedConfig.base_url)">
-                            复制
-                          </el-button>
-                        </div>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="中转密钥">
-                        <div class="url-display">
-                          <el-input 
-                            :model-value="selectedConfig.proxy_key" 
-                            type="password" 
-                            show-password
-                            readonly 
-                            size="small" 
-                          />
-                          <el-button type="primary" link @click="copyToClipboard(selectedConfig.proxy_key)">
-                            复制
-                          </el-button>
-                        </div>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="中转地址">
-                        <div class="url-display">
-                          <el-input :model-value="getFullProxyUrl(selectedConfig)" readonly size="small" />
-                          <el-button type="primary" link @click="copyToClipboard(getFullProxyUrl(selectedConfig))">
-                            复制
-                          </el-button>
-                        </div>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="创建时间">
-                        <el-tag type="info">{{ formatDateTime(selectedConfig.created_at) }}</el-tag>
-                      </el-descriptions-item>
-                    </template>
-                    <template v-else-if="selectedSource">
-                      <el-descriptions-item label="配置ID">
-                        <el-tag type="primary">{{ selectedSource.id }}</el-tag>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="源API地址">
-                        <div class="url-display">
-                          <el-input :model-value="selectedSource.originalBaseUrl" readonly size="small" />
-                          <el-button type="primary" link @click="copyToClipboard(selectedSource.originalBaseUrl)">
-                            复制
-                          </el-button>
-                        </div>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="中转地址">
-                        <div class="url-display">
-                          <el-input :model-value="selectedSource.fullUrl" readonly size="small" />
-                          <el-button type="primary" link @click="copyToClipboard(selectedSource.fullUrl)">
-                            复制
-                          </el-button>
-                        </div>
-                      </el-descriptions-item>
-                      <el-descriptions-item label="保存时间">
-                        <el-tag type="info">{{ formatDateTime(selectedSource.createdAt) }}</el-tag>
-                      </el-descriptions-item>
-                    </template>
+                    <el-descriptions-item label="配置ID">
+                      <el-tag type="primary">{{ selectedConfig.id }}</el-tag>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="数据来源">
+                      <el-tag :type="selectedConfig.source === 'local' ? 'info' : 'primary'">
+                        {{ selectedConfig.source === 'local' ? '本地存储' : '数据库' }}
+                      </el-tag>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="模型供应商">
+                      <el-tag :type="getProviderTagType(selectedConfig.provider)">
+                        {{ getProviderName(selectedConfig.provider) }}
+                      </el-tag>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="源API地址">
+                      <div class="url-display">
+                        <el-input :model-value="selectedConfig.base_url || selectedConfig.originalBaseUrl" readonly size="small" />
+                        <el-button type="primary" link @click="copyToClipboard(selectedConfig.base_url || selectedConfig.originalBaseUrl)">
+                          复制
+                        </el-button>
+                      </div>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="中转密钥">
+                      <div class="url-display">
+                        <el-input 
+                          :model-value="selectedConfig.proxy_key" 
+                          type="password" 
+                          show-password
+                          readonly 
+                          size="small" 
+                        />
+                        <el-button type="primary" link @click="copyToClipboard(selectedConfig.proxy_key)">
+                          复制
+                        </el-button>
+                      </div>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="中转地址">
+                      <div class="url-display">
+                        <el-input :model-value="getFullProxyUrl(selectedConfig)" readonly size="small" />
+                        <el-button type="primary" link @click="copyToClipboard(getFullProxyUrl(selectedConfig))">
+                          复制
+                        </el-button>
+                      </div>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="创建时间">
+                      <el-tag type="info">{{ formatDateTime(selectedConfig.created_at || selectedConfig.createdAt) }}</el-tag>
+                    </el-descriptions-item>
                   </el-descriptions>
                 </div>
               </el-tab-pane>
@@ -272,14 +225,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getAllConfigs, getConfigLogs } from '../api'
 
-const configs = ref([])
-const savedSources = ref([])
+const dbConfigs = ref([])
+const localConfigs = ref([])
 const selectedConfig = ref(null)
-const selectedSource = ref(null)
 const logs = ref([])
 const loadingLogs = ref(false)
 const activeTab = ref('basic')
@@ -304,8 +256,30 @@ const PROVIDER_TYPES = {
   custom: ''
 }
 
+const allConfigs = computed(() => {
+  const merged = []
+  const seenIds = new Set()
+
+  dbConfigs.value.forEach(config => {
+    seenIds.add(config.id)
+    merged.push({ ...config, source: 'database' })
+  })
+
+  localConfigs.value.forEach(config => {
+    if (!seenIds.has(config.id)) {
+      merged.push({ ...config, source: 'local' })
+    }
+  })
+
+  return merged.sort((a, b) => {
+    const timeA = new Date(a.created_at || a.createdAt || 0)
+    const timeB = new Date(b.created_at || b.createdAt || 0)
+    return timeB - timeA
+  })
+})
+
 const getProviderName = (provider) => {
-  return PROVIDER_NAMES[provider] || provider
+  return PROVIDER_NAMES[provider] || provider || '未知'
 }
 
 const getProviderTagType = (provider) => {
@@ -350,19 +324,20 @@ const truncateMessage = (msg, maxLen = 80) => {
 
 const getFullProxyUrl = (config) => {
   if (!config) return ''
+  if (config.fullUrl) return config.fullUrl
   const baseUrl = window.location.origin
   return `${baseUrl}/proxy/${config.id}/v1`
 }
 
-const loadSavedSources = () => {
+const loadLocalConfigs = () => {
   const configs = JSON.parse(localStorage.getItem('apiConfigs') || '[]')
-  savedSources.value = configs
+  localConfigs.value = configs
 }
 
-const loadConfigs = async () => {
+const loadDbConfigs = async () => {
   try {
     const response = await getAllConfigs()
-    configs.value = response.data
+    dbConfigs.value = response.data
   } catch (error) {
     console.error('加载配置列表失败:', error)
   }
@@ -384,20 +359,13 @@ const loadLogs = async (configId) => {
 
 const selectConfig = (config) => {
   selectedConfig.value = config
-  selectedSource.value = null
-  loadLogs(config.id)
-  activeTab.value = 'basic'
-}
-
-const selectSource = (source) => {
-  selectedSource.value = source
-  selectedConfig.value = null
-  logs.value = []
   activeTab.value = 'basic'
   
-  const matchingConfig = configs.value.find(c => c.id === source.id)
-  if (matchingConfig) {
-    loadLogs(matchingConfig.id)
+  const matchingDbConfig = dbConfigs.value.find(c => c.id === config.id)
+  if (matchingDbConfig) {
+    loadLogs(matchingDbConfig.id)
+  } else {
+    logs.value = []
   }
 }
 
@@ -416,8 +384,8 @@ const copyToClipboard = async (text) => {
 }
 
 onMounted(() => {
-  loadConfigs()
-  loadSavedSources()
+  loadDbConfigs()
+  loadLocalConfigs()
 })
 </script>
 
@@ -432,24 +400,13 @@ onMounted(() => {
 
 .left-panel {
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.config-card,
-.source-card {
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
 }
 
 .config-card {
-  flex: 0 0 55%;
-}
-
-.source-card {
-  flex: 1;
+  height: 100%;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
 }
 
 :deep(.el-card__body) {
@@ -470,14 +427,12 @@ onMounted(() => {
   margin-left: auto;
 }
 
-.config-list,
-.source-list {
+.config-list {
   height: 100%;
   overflow-y: auto;
 }
 
-.config-item,
-.source-item {
+.config-item {
   padding: 12px;
   border-radius: 8px;
   cursor: pointer;
@@ -486,35 +441,36 @@ onMounted(() => {
   margin-bottom: 8px;
 }
 
-.config-item:hover,
-.source-item:hover {
+.config-item:hover {
   border-color: #409EFF;
   background: #ECF5FF;
 }
 
-.config-item.active,
-.source-item.active {
+.config-item.active {
   border-color: #409EFF;
   background: #ECF5FF;
   box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
 }
 
-.config-header,
-.source-header {
+.config-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 8px;
 }
 
-.config-time,
-.source-time {
+.config-header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.config-time {
   font-size: 12px;
   color: #909399;
 }
 
-.config-url,
-.source-url {
+.config-url {
   display: flex;
   align-items: center;
   gap: 6px;
