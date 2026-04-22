@@ -14,13 +14,12 @@
             background-color="transparent"
             text-color="#fff"
             active-text-color="#409EFF"
-            router
           >
-            <el-menu-item index="/">
+            <el-menu-item index="/" @click="navigateTo('/')">
               <el-icon><Setting /></el-icon>
               <span>配置管理</span>
             </el-menu-item>
-            <el-menu-item index="/test">
+            <el-menu-item index="/test" @click="navigateTo('/test')">
               <el-icon><Cpu /></el-icon>
               <span>API测试</span>
             </el-menu-item>
@@ -75,7 +74,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
@@ -100,13 +99,27 @@ watch(() => route.path, (path) => {
   activeMenu.value = path
 }, { immediate: true })
 
-const handleMonitorClick = (e) => {
+onMounted(() => {
+  if (route.query.redirect === '/monitor') {
+    const isAuthenticated = localStorage.getItem('monitorAuthenticated') === 'true'
+    if (!isAuthenticated) {
+      passwordForm.value.password = ''
+      passwordDialogVisible.value = true
+    }
+  }
+})
+
+const navigateTo = (path) => {
+  router.push(path)
+}
+
+const handleMonitorClick = () => {
   const isAuthenticated = localStorage.getItem('monitorAuthenticated') === 'true'
   if (isAuthenticated) {
+    router.push('/monitor')
     return
   }
   
-  e.preventDefault()
   passwordForm.value.password = ''
   passwordDialogVisible.value = true
 }

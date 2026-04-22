@@ -35,7 +35,7 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAuth) {
     const isAuthenticated = localStorage.getItem('monitorAuthenticated') === 'true'
     if (!isAuthenticated) {
-      next({ path: '/' })
+      next({ path: '/', query: { redirect: to.path } })
       return
     }
   }
