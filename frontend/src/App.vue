@@ -24,6 +24,10 @@
               <el-icon><Cpu /></el-icon>
               <span>API测试</span>
             </el-menu-item>
+            <el-menu-item index="/monitor" @click="handleMonitorClick">
+              <el-icon><DataLine /></el-icon>
+              <span>流量监控</span>
+            </el-menu-item>
           </el-menu>
         </div>
       </el-header>
@@ -31,20 +35,105 @@
         <router-view />
       </el-main>
     </el-container>
+
+    <el-dialog
+      v-model="passwordDialogVisible"
+      title="验证身份"
+      width="400px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+    >
+      <el-form
+        ref="passwordFormRef"
+        :model="passwordForm"
+        :rules="passwordRules"
+        label-position="top"
+      >
+        <el-form-item label="请输入验证密码" prop="password">
+          <el-input
+            v-model="passwordForm.password"
+            type="password"
+            placeholder="请输入密码访问流量监控页面"
+            size="large"
+            show-password
+            @keyup.enter="submitPassword"
+          >
+            <template #prefix>
+              <el-icon><Lock /></el-icon>
+            </template>
+          </el-input>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="passwordDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="verifyingPassword" @click="submitPassword">
+          确认
+        </el-button>
+      </template>
+    </el-dialog>
   </el-config-provider>
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import { verifyMonitorPassword } from './api'
 
 const route = useRoute()
+const router = useRouter()
 const activeMenu = ref('/')
+
+const passwordDialogVisible = ref(false)
+const verifyingPassword = ref(false)
+const passwordFormRef = ref(null)
+const passwordForm = ref({
+  password: ''
+})
+
+const passwordRules = {
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
 
 watch(() => route.path, (path) => {
   activeMenu.value = path
 }, { immediate: true })
+
+const handleMonitorClick = (e) => {
+  const isAuthenticated = localStorage.getItem('monitorAuthenticated') === 'true'
+  if (isAuthenticated) {
+    return
+  }
+  
+  e.preventDefault()
+  passwordForm.value.password = ''
+  passwordDialogVisible.value = true
+}
+
+const submitPassword = async () => {
+  if (!passwordFormRef.value) return
+  
+  const valid = await passwordFormRef.value.validate((valid) => {
+    if (!valid) return false
+    return true
+  })
+  
+  if (!valid) return
+  
+  verifyingPassword.value = true
+  try {
+    await verifyMonitorPassword(passwordForm.value.password)
+    localStorage.setItem('monitorAuthenticated', 'true')
+    ElMessage.success('验证成功')
+    passwordDialogVisible.value = false
+    router.push('/monitor')
+  } catch (error) {
+    ElMessage.error(error.response?.data?.detail || '密码错误')
+  } finally {
+    verifyingPassword.value = false
+  }
+}
 </script>
 
 <style>
