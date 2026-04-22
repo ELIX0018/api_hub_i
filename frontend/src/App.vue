@@ -23,7 +23,7 @@
               <el-icon><Cpu /></el-icon>
               <span>API测试</span>
             </el-menu-item>
-            <el-menu-item index="/monitor" @click="handleMonitorClick">
+            <el-menu-item index="/monitor" class="monitor-menu-item" @click="handleMonitorClick">
               <el-icon><DataLine /></el-icon>
               <span>流量监控</span>
             </el-menu-item>
@@ -216,6 +216,10 @@ body {
 .header-menu .el-menu-item.is-active {
   color: #409EFF !important;
   border-bottom: 2px solid #409EFF;
+}
+
+.header-menu .monitor-menu-item:not(.is-active) {
+  color: #409EFF !important;
 }
 
 .main-content {
