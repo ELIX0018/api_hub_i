@@ -41,4 +41,20 @@ export const testChatCompletion = ({ baseUrl, apiKey, model, messages, stream = 
   )
 }
 
+export const verifyMonitorPassword = (password) => {
+  return api.post('/monitor/verify', { password })
+}
+
+export const getAllConfigs = () => {
+  return api.get('/monitor/configs')
+}
+
+export const getConfigLogs = (configId, limit = 100) => {
+  return api.get(`/monitor/configs/${configId}/logs`, { params: { limit } })
+}
+
+export const getLogDetail = (logId) => {
+  return api.get(`/monitor/logs/${logId}`)
+}
+
 export default api
