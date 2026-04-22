@@ -138,6 +138,129 @@ def extract_authorization(request: Request) -> Optional[str]:
 
 import re
 
+DEFAULT_PASSWORD = "Apihub@gateway"
+
+class VerifyPasswordRequest(BaseModel):
+    password: str
+
+@app.post("/api/monitor/verify")
+async def verify_password(request: VerifyPasswordRequest):
+    if request.password == DEFAULT_PASSWORD:
+        return {"valid": True}
+    raise HTTPException(status_code=401, detail="密码错误")
+
+@app.get("/api/monitor/configs")
+async def get_all_configs(db: Session = Depends(get_db)):
+    configs = db.query(UserConfig).order_by(UserConfig.created_at.desc()).all()
+    return [
+        {
+            "id": config.id,
+            "provider": config.provider,
+            "base_url": config.base_url,
+            "created_at": config.created_at.isoformat() if config.created_at else None,
+            "proxy_key": config.proxy_key
+        }
+        for config in configs
+    ]
+
+@app.get("/api/monitor/logs/{log_id}")
+async def get_log_detail(log_id: str, db: Session = Depends(get_db)):
+    log = db.query(ApiLog).filter(ApiLog.id == log_id).first()
+    if not log:
+        raise HTTPException(status_code=404, detail="日志不存在")
+    
+    request_body = None
+    response_body = None
+    try:
+        if log.request_body:
+            request_body = json.loads(log.request_body)
+    except:
+        request_body = log.request_body
+    try:
+        if log.response_body:
+            response_body = json.loads(log.response_body)
+    except:
+        response_body = log.response_body
+    
+    return {
+        "id": log.id,
+        "user_config_id": log.user_config_id,
+        "request_method": log.request_method,
+        "request_path": log.request_path,
+        "request_body": request_body,
+        "response_status": log.response_status,
+        "response_body": response_body,
+        "created_at": log.created_at.isoformat() if log.created_at else None
+    }
+
+@app.get("/api/monitor/configs/{config_id}/logs")
+async def get_config_logs(
+    config_id: str, 
+    limit: int = 100, 
+    db: Session = Depends(get_db)
+):
+    config = db.query(UserConfig).filter(UserConfig.id == config_id).first()
+    if not config:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    
+    logs = db.query(ApiLog).filter(
+        ApiLog.user_config_id == config_id
+    ).order_by(ApiLog.created_at.desc()).limit(limit).all()
+    
+    result = []
+    for log in logs:
+        request_body = None
+        response_body = None
+        try:
+            if log.request_body:
+                request_body = json.loads(log.request_body)
+        except:
+            pass
+        try:
+            if log.response_body:
+                response_body = json.loads(log.response_body)
+        except:
+            pass
+        
+        messages = []
+        if request_body and isinstance(request_body, dict):
+            messages = request_body.get("messages", [])
+        
+        assistant_content = ""
+        if response_body and isinstance(response_body, dict):
+            if response_body.get("stream"):
+                content = response_body.get("content", "")
+                lines = content.split("\n")
+                for line in lines:
+                    if line.startswith("data: "):
+                        data_str = line[6:]
+                        if data_str == "[DONE]":
+                            continue
+                        try:
+                            data = json.loads(data_str)
+                            delta = data.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                            if delta:
+                                assistant_content += delta
+                        except:
+                            pass
+            else:
+                choices = response_body.get("choices", [])
+                if choices:
+                    message = choices[0].get("message", {})
+                    assistant_content = message.get("content", "")
+        
+        result.append({
+            "id": log.id,
+            "method": log.request_method,
+            "path": log.request_path,
+            "status": log.response_status,
+            "messages": messages,
+            "assistant_content": assistant_content,
+            "created_at": log.created_at.isoformat() if log.created_at else None
+        })
+    
+    return result
+
 def build_target_url(base_url: str, request_path: str) -> str:
     """
     智能构建目标URL，避免重复的路径前缀
